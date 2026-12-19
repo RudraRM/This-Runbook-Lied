@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app.py', '.github/workflows/**']
+    paths: ['*.py', '.github/workflows/**']
 permissions:
   contents: read
 jobs:
@@ -22,10 +22,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
       - run: python -m pip install pyinstaller
       - run: python -m unittest -v
       - run: python -m PyInstaller --clean --windowed --onefile --name "This Runbook Lied" app.py
       - shell: bash
+        name: Smoke test and archive
         run: |
           cd dist
           case "$RUNNER_OS" in
