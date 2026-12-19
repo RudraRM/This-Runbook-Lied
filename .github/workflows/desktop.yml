@@ -1,0 +1,51 @@
+name: Desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app.py', '.github/workflows/**']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, target: macOS-Silicon}
+          - {os: macos-15-intel, target: macOS-Intel}
+          - {os: windows-2025, target: Windows-x64}
+          - {os: ubuntu-22.04, target: Linux-x64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyinstaller
+      - run: python -m unittest -v
+      - run: python -m PyInstaller --clean --windowed --onefile --name "This Runbook Lied" app.py
+      - shell: bash
+        run: |
+          cd dist
+          case "$RUNNER_OS" in
+            macOS) "This Runbook Lied.app/Contents/MacOS/This Runbook Lied" --test && ditto -c -k --keepParent "This Runbook Lied.app" ../${{ matrix.target }}.zip ;;
+            Windows) "./This Runbook Lied.exe" --test && 7z a ../${{ matrix.target }}.zip "This Runbook Lied.exe" ;;
+            Linux) "./This Runbook Lied" --test && zip ../${{ matrix.target }}.zip "This Runbook Lied" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: '*.zip'
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v0.1.${{ github.run_number }} *.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "This Runbook Lied • 0.1.${{ github.run_number }}" --notes "Unsigned desktop builds. Extract the ZIP for your platform."
